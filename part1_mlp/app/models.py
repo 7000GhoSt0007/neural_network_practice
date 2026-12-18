@@ -8,6 +8,7 @@ from .exceptions import (
     FileOperationError, InvalidInputError, InvalidLayerSizeError,
     MismatchedDataError,
 )
+from .manager import standardize
 
 
 class NeuralNetwork:
@@ -15,7 +16,11 @@ class NeuralNetwork:
 
     def __init__(self, inputs, hidden, activation, seed=42):
         """Создать сеть ширины inputs → hidden → 1 с заданным seed."""
-        if min(inputs, hidden) < 1:
+        if (
+            not isinstance(inputs, (int, np.integer))
+            or not isinstance(hidden, (int, np.integer))
+            or min(inputs, hidden) < 1
+        ):
             raise InvalidLayerSizeError("Размеры слоёв должны быть больше 0.")
         if activation not in {"relu", "sigmoid"}:
             raise InvalidInputError("Активация: relu или sigmoid.")
@@ -33,12 +38,7 @@ class NeuralNetwork:
         self.history = []
 
     def _normalize(self, features):
-        if (
-            features.ndim != 2 or features.shape[1] != len(self.mean)
-            or not len(features) or not np.isfinite(features).all()
-        ):
-            raise MismatchedDataError("Проверьте размер и значения признаков.")
-        return (features - self.mean) / self.scale
+        return standardize(features, self.mean, self.scale)
 
     def _forward(self, features):
         preactivation = features @ self.weights_in + self.bias_hidden
@@ -64,7 +64,7 @@ class NeuralNetwork:
         ):
             raise MismatchedDataError("Для новой шкалы создайте новую сеть.")
         self.mean, self.scale = dataset.mean, dataset.scale
-        features = self._normalize(dataset.train_features)
+        features = dataset.normalize(dataset.train_features)
         targets = dataset.train_targets
         interval = max(1, epochs // 5)
         for epoch in range(1, epochs + 1):

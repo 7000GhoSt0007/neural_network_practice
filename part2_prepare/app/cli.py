@@ -10,7 +10,6 @@ from time import perf_counter
 
 from part1_mlp.app.exceptions import PracticeError
 
-from . import scanner
 from .config import add_options, settings
 from .logging_config import configure
 
@@ -19,7 +18,7 @@ def doctor():
     """Вывести версию Python, пакеты, рабочую папку и диагностику NVIDIA."""
     print(f"Python: {platform.python_version()}")
     print(f"CWD: {Path.cwd()}")
-    for module in ("numpy", "PIL", "tensorflow", "torch"):
+    for module in ("numpy", "PIL", "matplotlib", "tensorflow", "torch"):
         installed = importlib.util.find_spec(module) is not None
         role = "optional" if module in {"tensorflow", "torch"} else "required"
         print(f"{module} ({role}): {'found' if installed else 'missing'}")
@@ -40,6 +39,8 @@ def doctor():
 
 def prepare(args):
     """Подготовить данные из args и напечатать статистику."""
+    from . import scanner
+
     extensions, output = settings(args)
     configure(args.log_level)
     start = perf_counter()
@@ -69,7 +70,7 @@ def main():
             doctor()
     except (
         argparse.ArgumentTypeError, OSError, ValueError, PracticeError,
-        ArithmeticError,
+        ArithmeticError, ImportError,
     ) as error:
         parser.exit(1, f"Ошибка: {error}\n")
     return 0

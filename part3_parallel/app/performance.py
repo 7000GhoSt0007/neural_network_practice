@@ -8,6 +8,7 @@ from time import perf_counter
 
 import numpy as np
 
+from part1_mlp.app.exceptions import PracticeError
 from part2_prepare.app import scanner
 from part2_prepare.app.config import add_options, settings
 from part2_prepare.app.logging_config import configure
@@ -73,6 +74,7 @@ def main():
         print(f"Saved: {output} and {report_path}")
     except (
         argparse.ArgumentTypeError, OSError, ValueError, RuntimeError,
+        PracticeError,
     ) as error:
         logging.error("%s", error)
         return 1

@@ -54,3 +54,25 @@ class DatasetManager:
         self.mean = self.train_features.mean(axis=0)
         scale = self.train_features.std(axis=0)
         self.scale = np.where(scale == 0, 1, scale)
+
+    def normalize(self, features):
+        """Стандартизировать features по train и вернуть числовой массив."""
+        return standardize(features, self.mean, self.scale)
+
+
+def standardize(features, mean, scale):
+    """Вернуть признаки, преобразованные по заданным mean и scale."""
+    try:
+        values = np.asarray(features, dtype=float)
+    except (ValueError, TypeError) as error:
+        raise MismatchedDataError("Признаки должны быть числами.") from error
+    if (
+        values.ndim != 2 or values.shape[1] != len(mean)
+        or not len(values) or not np.isfinite(values).all()
+    ):
+        raise MismatchedDataError("Проверьте размер и значения признаков.")
+    with np.errstate(over="ignore", invalid="ignore"):
+        normalized = (values - mean) / scale
+    if not np.isfinite(normalized).all():
+        raise MismatchedDataError("Переполнение стандартизации признаков.")
+    return normalized
