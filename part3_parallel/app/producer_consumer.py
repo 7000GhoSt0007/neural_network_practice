@@ -41,6 +41,7 @@ def _read_pipeline(directory, extensions, readers):
     processed = 0
 
     def produce():
+        """Передать пути в очередь и отправить маркеры завершения."""
         try:
             files = scan(directory, extensions)
             LOGGER.info("Найдено файлов: %d", len(files))
@@ -53,6 +54,7 @@ def _read_pipeline(directory, extensions, readers):
                 _put(paths, None, stop)
 
     def consume():
+        """Прочитать пути, обновить счётчик и передать массивы."""
         nonlocal processed
         try:
             while (item := _get(paths, stop)) is not None:
@@ -69,6 +71,7 @@ def _read_pipeline(directory, extensions, readers):
             _put(arrays, None, stop)
 
     def items():
+        """Выдать пары (номер, массив) или передать ошибку чтения."""
         finished = 0
         while finished < readers:
             item = arrays.get()
@@ -98,11 +101,16 @@ def _read_pipeline(directory, extensions, readers):
 
 
 def parallel(directory, extensions, readers, processes, copies, seed):
-    """Вернуть аугментированные блоки из directory в порядке путей."""
+    """Вернуть блоки изображений из directory в порядке путей.
+
+    extensions — допустимые расширения; readers — число потоков,
+    processes — число процессов; copies — копии на файл, seed — ГСЧ.
+    """
     pending = deque()
     completed = {}
 
     def collect(result):
+        """Сохранить полученный блок под номером исходного файла."""
         index, block = result
         completed[index] = block
 

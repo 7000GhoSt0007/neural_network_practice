@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def add_options(parser):
-    """Добавить в parser настройки источника, выхода и логирования."""
+    """Добавить аргументы в ArgumentParser parser; ничего не вернуть."""
     parser.add_argument("--path", type=Path,
                         default=os.getenv("DATA_PATH", "data/input"))
     parser.add_argument("--ext", nargs="+", required=True,
@@ -16,7 +16,10 @@ def add_options(parser):
 
 
 def settings(args):
-    """Вернуть множество расширений и путь результата из args и ENV."""
+    """Вернуть (расширения, выходной Path) из argparse.Namespace args.
+
+    Приоритет отдан CLI, затем переменным окружения и умолчаниям.
+    """
     extensions = {
         token.strip().lower().lstrip(".")
         for group in args.ext for token in group.split(",") if token.strip()

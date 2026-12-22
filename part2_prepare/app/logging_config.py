@@ -4,7 +4,7 @@ import logging
 
 
 def configure(level):
-    """Включить журнал с уровнем level и именами потоков."""
+    """Настроить журнал с уровнем level (строка); ничего не вернуть."""
     level = level.strip().upper()
     if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
         raise ValueError(f"Некорректный уровень логирования: {level}")

@@ -13,9 +13,11 @@ import unittest
 import numpy as np
 
 from part1_mlp.app.exceptions import (
-    FileOperationError, InvalidLayerSizeError, MismatchedDataError,
+    FileOperationError, InvalidInputError, InvalidLayerSizeError,
+    MismatchedDataError,
 )
-from part1_mlp.app.manager import DatasetManager
+from part1_mlp.app.main import parse_number
+from part1_mlp.app.manager import DatasetManager, read_csv
 from part1_mlp.app.models import NeuralNetwork
 from part2_prepare.app.scanner import read_array, scan
 from part3_parallel.app.augment import augment
@@ -194,6 +196,43 @@ class PracticeTests(unittest.TestCase):
             thread.name == "producer" or thread.name.startswith("reader-")
             for thread in threading.enumerate()
         ))
+
+    def test_csv_schema_validation(self):
+        """Отклонить переставленные и повторяющиеся заголовки CSV."""
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            (folder / "first.csv").write_text(
+                "first,second\n1,2\n", encoding="utf-8"
+            )
+            second = folder / "second.csv"
+            second.write_text("second,first\n3,4\n", encoding="utf-8")
+            output = folder / "result.npy"
+            result = run_module("part2_prepare.app.cli", [
+                "prepare", "--path", str(folder), "--ext", "csv",
+                "--output", str(output),
+            ])
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Заголовки CSV не совпадают", result.stderr)
+            self.assertFalse(output.exists())
+            second.write_text("first,first\n3,4\n", encoding="utf-8")
+            with self.assertRaises(MismatchedDataError):
+                read_csv(second)
+
+    def test_invalid_numeric_parameters(self):
+        """Проверить собственные исключения для ввода и параметров."""
+        with self.assertRaises(InvalidInputError):
+            parse_number("bad", int)
+        with self.assertRaises(InvalidInputError):
+            parse_number("bad", float)
+        dataset = DatasetManager(DATA / "mlp.csv", 0.25)
+        model = NeuralNetwork(2, 8, "relu")
+        for rate, epochs, batch in [
+            (0.03, 1.5, 12), (0.03, 300, 1.5), (float("nan"), 300, 12),
+        ]:
+            with self.assertRaises(InvalidInputError):
+                model.fit(dataset, rate, epochs, batch)
+        with self.assertRaises(MismatchedDataError):
+            model.predict([[1, 2], [3]])
 
     def test_performance_cli(self):
         """Проверить создание массива, отчёта JSON и коэффициента."""

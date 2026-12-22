@@ -15,17 +15,26 @@ class NeuralNetwork:
     """Полносвязная сеть с одним скрытым слоем и одним числовым выходом."""
 
     def __init__(self, inputs, hidden, activation, seed=42):
-        """Создать сеть ширины inputs → hidden → 1 с заданным seed."""
+        """Инициализировать сеть с inputs входами и hidden нейронами.
+
+        activation — relu или sigmoid; seed — начальное значение ГСЧ.
+        Выход один, линейный.
+        """
         if (
             not isinstance(inputs, (int, np.integer))
             or not isinstance(hidden, (int, np.integer))
             or min(inputs, hidden) < 1
         ):
             raise InvalidLayerSizeError("Размеры слоёв должны быть больше 0.")
-        if activation not in {"relu", "sigmoid"}:
+        if not isinstance(activation, str) or activation not in {
+            "relu", "sigmoid"
+        }:
             raise InvalidInputError("Активация: relu или sigmoid.")
         self.activation = activation
-        self.rng = np.random.default_rng(seed)
+        try:
+            self.rng = np.random.default_rng(seed)
+        except (ValueError, TypeError) as error:
+            raise InvalidInputError("Некорректный seed.") from error
         gain = 2 if activation == "relu" else 1
         self.weights_in = self.rng.normal(
             0, np.sqrt(gain / inputs), (inputs, hidden)
@@ -49,12 +58,30 @@ class NeuralNetwork:
         return hidden, hidden @ self.weights_out + self.bias_out
 
     def predict(self, features):
-        """Вернуть столбец прогнозов по исходной матрице features."""
-        return self._forward(self._normalize(features))[1]
+        """Вернуть столбец прогнозов по исходной матрице features.
+
+        features — двумерный массив с числом столбцов, равным входам.
+        """
+        with np.errstate(over="ignore", invalid="ignore"):
+            predictions = self._forward(self._normalize(features))[1]
+        if not np.isfinite(predictions).all():
+            raise InvalidInputError("Переполнение при прогнозировании.")
+        return predictions
 
     def fit(self, dataset, rate, epochs, batch_size, progress=print):
-        """Обучить на dataset и передать отчёты об эпохах в progress."""
-        if not np.isfinite(rate) or rate <= 0 or min(epochs, batch_size) < 1:
+        """Обучить модель на объекте DatasetManager dataset.
+
+        rate — положительная скорость обучения; epochs — число эпох;
+        batch_size — размер батча. progress — функция вывода сообщений.
+        Метод изменяет параметры и историю MSE, не возвращает значения.
+        """
+        if (
+            not isinstance(rate, (int, float, np.integer, np.floating))
+            or not np.isfinite(rate) or rate <= 0
+            or not isinstance(epochs, (int, np.integer))
+            or not isinstance(batch_size, (int, np.integer))
+            or min(epochs, batch_size) < 1
+        ):
             raise InvalidInputError("Скорость, эпохи и батч должны быть > 0.")
         if len(dataset.mean) != len(self.mean):
             raise MismatchedDataError("Число признаков не совпадает с сетью.")
@@ -102,7 +129,10 @@ class NeuralNetwork:
          self.weights_out, self.bias_out) = updates
 
     def save(self, path):
-        """Записать в path веса, параметры стандартизации и историю MSE."""
+        """Записать параметры модели и историю MSE в NPZ по пути path.
+
+        Не возвращает значения. Ошибка записи вызывает FileOperationError.
+        """
         try:
             with Path(path).open("wb") as stream:
                 np.savez(
@@ -116,7 +146,10 @@ class NeuralNetwork:
 
     @classmethod
     def load(cls, path):
-        """Прочитать модель из path и вернуть готовую к прогнозу сеть."""
+        """Загрузить NPZ по пути path и вернуть экземпляр NeuralNetwork.
+
+        Проверяет форму, конечность параметров и положительность шкалы.
+        """
         from zipfile import BadZipFile
 
         try:

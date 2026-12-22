@@ -15,14 +15,31 @@ MENU = """
 
 
 def require(value, message):
-    """Вернуть value либо сообщить message для отсутствующего объекта."""
+    """Вернуть объект value, если он задан.
+
+    Если value равен None, возбуждает InvalidInputError с message.
+    """
     if value is None:
         raise InvalidInputError(message)
     return value
 
 
+def parse_number(value, converter):
+    """Преобразовать строку value через int или float.
+
+    Возвращает число или возбуждает InvalidInputError при ошибке.
+    """
+    try:
+        return converter(value)
+    except ValueError as error:
+        raise InvalidInputError(f"Проверьте ввод: {value!r}") from error
+
+
 def plot_history(network, path):
-    """Сохранить график истории network в PNG по указанному path."""
+    """Записать историю MSE объекта network в PNG по пути path.
+
+    Не возвращает значения; пустая история вызывает InvalidInputError.
+    """
     import matplotlib
 
     matplotlib.use("Agg")
@@ -43,14 +60,19 @@ def plot_history(network, path):
 
 
 def predict_menu(network, dataset):
-    """Выполнить прогноз network по ручному вводу, CSV или тесту dataset."""
+    """Вывести прогнозы network из выбранного пользователем источника.
+
+    dataset — DatasetManager для режима test (или None).
+    Ничего не возвращает.
+    """
     source = input("Источник (manual/csv/test): ").strip().lower()
     if source == "manual":
         entries = input("Строки через ;, признаки через пробел: ")
-        features = np.array([
-            [float(value) for value in row.split()]
+        rows = [
+            [parse_number(value, float) for value in row.split()]
             for row in entries.split(";")
-        ])
+        ]
+        features = rows
     elif source == "csv":
         features = read_csv(input("CSV только с признаками: ").strip())
     elif source == "test":
@@ -77,23 +99,25 @@ def main():
             print(MENU)
             option = input("Пункт: ").strip()
             if option == "1":
-                inputs = int(input("Число входов: "))
-                hidden = int(input("Нейронов в скрытом слое: "))
+                inputs = parse_number(input("Число входов: "), int)
+                hidden = parse_number(input("Нейронов в скрытом слое: "), int)
                 activation = input("Активация (relu/sigmoid): ").strip()
                 network = NeuralNetwork(inputs, hidden, activation)
                 print(f"Сеть создана: {inputs} → {hidden} → 1 ({activation})")
             elif option == "2":
                 path = input("Путь к CSV: ").strip()
-                ratio = float(input("Доля теста (например 0.25): "))
+                ratio = parse_number(
+                    input("Доля теста (например 0.25): "), float
+                )
                 dataset = DatasetManager(path, ratio)
                 print(f"Train: {dataset.train_features.shape}, "
                       f"test: {dataset.test_features.shape}")
             elif option == "3":
                 require(network, "Сначала создайте или загрузите сеть.")
                 require(dataset, "Сначала загрузите CSV.")
-                rate = float(input("Скорость обучения: "))
-                epochs = int(input("Эпохи: "))
-                batch = int(input("Размер батча: "))
+                rate = parse_number(input("Скорость обучения: "), float)
+                epochs = parse_number(input("Эпохи: "), int)
+                batch = parse_number(input("Размер батча: "), int)
                 network.fit(dataset, rate, epochs, batch)
             elif option == "4":
                 predict_menu(require(network, "Сначала создайте сеть."),
@@ -121,9 +145,6 @@ def main():
         except (EOFError, KeyboardInterrupt):
             print("\nВыход.")
             return
-        except ValueError as error:
-            message = InvalidInputError(f"Проверьте ввод: {error}")
-            print(f"Ошибка: {message}")
         except PracticeError as error:
             print(f"Ошибка: {error}")
 

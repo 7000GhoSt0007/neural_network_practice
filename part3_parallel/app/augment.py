@@ -4,7 +4,10 @@ import numpy as np
 
 
 def augment(task):
-    """Вернуть по task (index, image, copies, seed) исходник и варианты."""
+    """Вернуть (index, блок исходника и аугментированных копий).
+
+    task — (номер файла, RGB-массив, число копий, начальный seed).
+    """
     index, image, copies, seed = task
     rng = np.random.default_rng([seed, index])
     variants = [image]

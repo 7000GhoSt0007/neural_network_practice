@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import logging
 import platform
 import shutil
 import subprocess
@@ -38,14 +39,21 @@ def doctor():
 
 
 def prepare(args):
-    """Подготовить данные из args и напечатать статистику."""
+    """Обработать данные по настройкам argparse.Namespace args.
+
+    Печатает статистику и сохраняет массив; не возвращает значения.
+    """
     from . import scanner
 
     extensions, output = settings(args)
     configure(args.log_level)
     start = perf_counter()
     files = scanner.scan(args.path, extensions)
-    arrays = [scanner.read_array(path) for path in files]
+    logging.debug("Найдено файлов: %d", len(files))
+    if extensions == {"csv"}:
+        arrays = scanner.read_tables(files)
+    else:
+        arrays = [scanner.read_array(path) for path in files]
     combined = scanner.combine(arrays, extensions == {"csv"})
     scanner.save_array(output, combined)
     sizes = ", ".join(str(shape) for shape in sorted({
